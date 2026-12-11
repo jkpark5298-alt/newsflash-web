@@ -412,6 +412,21 @@ const SUBS_HASH = "push:subs";
 const SEEN_HASH = "push:seen";
 const STATUS_HASH = "push:status";
 const SUBS_MIGRATED_FLAG = "migrated:push:subs";
+/** 기기 종류(iPhone 등) → 구독이 만료돼 명단에서 빠진 시각. 그 종류 기기가 다시 연결되면 지운다. */
+const EXPIRED_HASH = "push:expired";
+/** 이 기간이 지난 끊김 기록은 더 알리지 않는다(쓰지 않는 옛 기기가 계속 경고를 내지 않도록). */
+const EXPIRED_NOTICE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** User-Agent로 기기 종류를 나눈다. 끊김 알림에 "어느 기기"인지 보여 주는 용도. */
+export function deviceKindFromUserAgent(userAgent?: string): string {
+  const ua = userAgent || "";
+  if (/iPhone|iPod/i.test(ua)) return "iPhone";
+  if (/iPad/i.test(ua)) return "iPad";
+  if (/Android/i.test(ua)) return "Android";
+  if (/Windows/i.test(ua)) return "Windows PC";
+  if (/Macintosh|Mac OS X/i.test(ua)) return "Mac";
+  return "기타 기기";
+}
 
 export type PushDeliveryStatus = {
   lastSuccessAt?: string;
@@ -591,8 +606,11 @@ export async function upsertSubscription(
 
   if (isRedisConfigured()) {
     await redisHashSet(SUBS_HASH, merged.endpoint, JSON.stringify(toStoredSettings(merged)));
-    // 새로 연결했으면 이전 실패 기록은 지운다.
-    await redisHashDelete(STATUS_HASH, merged.endpoint);
+    // 새로 연결했으면 이전 실패 기록과, 같은 종류 기기의 "끊김" 기록은 지운다.
+    await Promise.all([
+      redisHashDelete(STATUS_HASH, merged.endpoint),
+      redisHashDelete(EXPIRED_HASH, deviceKindFromUserAgent(merged.userAgent)),
+    ]);
     return merged;
   }
 
@@ -653,6 +671,22 @@ export async function removeSubscription(endpoint: string): Promise<void> {
     (sub) => sub.endpoint !== endpoint,
   );
   await writeLegacySubscriptionArray(subscriptions);
+}
+
+/** 크론 전용: 푸시 서버가 "구독 없음(404/410)"이라고 답해 명단에서 지운 기기를 기록한다. */
+export async function markSubscriptionExpired(userAgent?: string) {
+  if (!isRedisConfigured()) return;
+  await redisHashSet(EXPIRED_HASH, deviceKindFromUserAgent(userAgent), new Date().toISOString());
+}
+
+/** 연결이 끊긴 채 아직 다시 연결되지 않은 기기 목록(최근 7일). */
+export async function getExpiredDevices(): Promise<{ device: string; at: string }[]> {
+  if (!isRedisConfigured()) return [];
+  const all = await redisHashGetAll(EXPIRED_HASH);
+  const cutoff = Date.now() - EXPIRED_NOTICE_MS;
+  return Object.entries(all)
+    .filter(([, at]) => Date.parse(at) > cutoff)
+    .map(([device, at]) => ({ device, at }));
 }
 
 /** 크론 전용: 이 기기에 이미 보낸 기사 목록을 저장한다. */

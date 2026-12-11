@@ -16,6 +16,7 @@ import {
   markSentSlot,
   matchesKeyword,
   recordDeliveryResult,
+  markSubscriptionExpired,
   removeSubscription,
   setSeenArticleLinks,
   type PushSubscriptionRecord,
@@ -469,6 +470,7 @@ export async function GET(request: Request) {
       try {
         if (expired) {
           await removeSubscription(item.sub.endpoint);
+          await markSubscriptionExpired(item.sub.userAgent);
         } else {
           await setSeenArticleLinks(
             item.sub.endpoint,
