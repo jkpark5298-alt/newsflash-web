@@ -782,7 +782,16 @@ export default function Home() {
       const subscription = await registration.pushManager.getSubscription();
 
       if (!subscription) {
-        setDeviceRegistered(false);
+        // iPhone이 구독을 만료시키면(서버는 410을 받고 명단에서 지움) 폰에도 구독이 사라진다.
+        // 알림 권한이 있고 알림을 켜 둔 상태라면, 팝업 없이 새 구독으로 다시 등록한다.
+        const wantsAlerts = localSettings.alertEnabled || localSettings.scheduledAlertEnabled;
+        if (wantsAlerts && Notification.permission === "granted") {
+          console.warn("이 기기에 푸시 구독이 없습니다. 다시 등록합니다.");
+          const healed = await enablePushNotification(false, false, localSettings, true);
+          setDeviceRegistered(healed);
+        } else {
+          setDeviceRegistered(false);
+        }
         return;
       }
 
