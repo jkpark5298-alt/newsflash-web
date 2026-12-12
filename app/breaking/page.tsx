@@ -422,6 +422,7 @@ export default function BreakingPage() {
       'New York Times',
       'Al Jazeera',
       'The Guardian',
+      'Washington Post',
     ];
 
     if (internationalSources.includes(article.source)) {
@@ -593,6 +594,7 @@ export default function BreakingPage() {
       case 'New York Times':
       case 'Al Jazeera':
       case 'The Guardian':
+      case 'Washington Post':
         return '🌍';
       default:
         return '📄';

@@ -104,6 +104,8 @@ export const DETAIL_VIEW_OPTIONS: DetailView[] = [
   "국제 뉴스",
   "경제 뉴스",
   "지역 이슈",
+  "키워드 모아보기",
+  "유튜브",
   "보관함",
   "알림 안내판",
 ];

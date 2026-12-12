@@ -101,6 +101,10 @@ export default function InternationalPage() {
         return '🌍';
       case 'The Guardian':
         return '🇬🇧';
+      case 'Washington Post':
+        return '🇺🇸';
+      case '연합뉴스':
+        return '📰';
       case '동아일보':
         return '📰';
       case '조선일보':
@@ -128,6 +132,10 @@ export default function InternationalPage() {
         return 'text-green-600';
       case 'The Guardian':
         return 'text-blue-500';
+      case 'Washington Post':
+        return 'text-slate-700';
+      case '연합뉴스':
+        return 'text-green-700';
       case '동아일보':
         return 'text-blue-600';
       case '조선일보':

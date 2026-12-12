@@ -126,6 +126,20 @@ const RSS_FEEDS: RSSFeedConfig[] = [
     feedPriority: 'general'
   },
   {
+    url: 'https://rss.donga.com/total.xml',
+    source: '동아일보',
+    category: '국내',
+    limit: 10,
+    feedPriority: 'general'
+  },
+  {
+    url: 'https://www.segye.com/Articles/RSSList/segye_recent.xml',
+    source: '세계일보',
+    category: '국내',
+    limit: 8,
+    feedPriority: 'general'
+  },
+  {
     url: 'https://news.google.com/rss?hl=ko&gl=KR&ceid=KR:ko',
     source: '구글 뉴스',
     category: '국내',

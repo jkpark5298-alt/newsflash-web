@@ -145,6 +145,11 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [communityLoading, setCommunityLoading] = useState(true);
   const [internationalLoading, setInternationalLoading] = useState(true);
+  /** 키워드 모아보기(구글 뉴스·네이버 블로그)와 유튜브 새 영상. 메뉴를 열 때 불러온다. */
+  const [keywordFeed, setKeywordFeed] = useState<{ articles: Article[]; keywords: string[]; blogEnabled: boolean } | null>(null);
+  const [keywordFeedLoading, setKeywordFeedLoading] = useState(false);
+  const [youtubeFeed, setYoutubeFeed] = useState<Article[] | null>(null);
+  const [youtubeLoading, setYoutubeLoading] = useState(false);
   const [marketData, setMarketData] = useState<MarketItem[]>([]);
   const [marketFetchedAt, setMarketFetchedAt] = useState<string | null>(null);
   const [marketError, setMarketError] = useState<string | null>(null);
@@ -1941,6 +1946,40 @@ export default function Home() {
       .slice(0, 10);
   }, [breakingNews, internationalNews]);
 
+  const loadKeywordFeed = async (keywords: string[]) => {
+    setKeywordFeedLoading(true);
+    try {
+      const response = await fetch(`/api/keyword-news?keywords=${encodeURIComponent(keywords.join(","))}`, {
+        cache: "no-store",
+      });
+      const data = await response.json();
+      setKeywordFeed({
+        articles: Array.isArray(data.articles) ? data.articles : [],
+        keywords: Array.isArray(data.keywords) ? data.keywords : [],
+        blogEnabled: Boolean(data.blogEnabled),
+      });
+    } catch (error) {
+      console.error("키워드 모아보기 로딩 에러:", error);
+      setKeywordFeed({ articles: [], keywords, blogEnabled: false });
+    } finally {
+      setKeywordFeedLoading(false);
+    }
+  };
+
+  const loadYoutubeFeed = async () => {
+    setYoutubeLoading(true);
+    try {
+      const response = await fetch("/api/youtube", { cache: "no-store" });
+      const data = await response.json();
+      setYoutubeFeed(Array.isArray(data.articles) ? data.articles : []);
+    } catch (error) {
+      console.error("유튜브 로딩 에러:", error);
+      setYoutubeFeed([]);
+    } finally {
+      setYoutubeLoading(false);
+    }
+  };
+
   const economicNews = useMemo(() => {
     return selectEconomyNews([...economyFeed, ...breakingNews]);
   }, [economyFeed, breakingNews]);
@@ -2047,12 +2086,21 @@ export default function Home() {
       case "구글 뉴스":
         return "🔎";
       case "한겨레":
+      case "동아일보":
+      case "세계일보":
+      case "한국경제":
+      case "머니투데이":
         return "📰";
       case "BBC News":
       case "New York Times":
       case "Al Jazeera":
       case "The Guardian":
+      case "Washington Post":
         return "🌍";
+      case "부동산이광수":
+        return "▶️";
+      case "한국은행":
+        return "🏦";
       case "클리앙":
         return "💬";
       case "뽐뿌":
@@ -2092,6 +2140,7 @@ export default function Home() {
       case "New York Times":
       case "Al Jazeera":
       case "The Guardian":
+      case "Washington Post":
         return "text-sky-700";
       case "클리앙":
         return "text-orange-600";
@@ -2216,12 +2265,6 @@ export default function Home() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const isArticleSaved = (article: Article) => {
-    return savedArticles.some(
-      (savedArticle) => savedArticle.link === article.link,
-    );
-  };
-
   const toggleSaveArticle = (article: Article) => {
     setSavedArticles((currentArticles) => {
       const alreadySaved = currentArticles.some(
@@ -2268,34 +2311,19 @@ export default function Home() {
     }
   };
 
-  /** 정기 뉴스 알림의 기사 1건에 붙는 보관·AI 검증 버튼 */
-  const renderAlertArticleActions = (item: { title: string; link: string; source?: string }) => {
+  /** 기사 1건을 AI 검증기 수신함으로 보내는 버튼 */
+  const renderVerifierButton = (item: { title: string; link: string }, className = "") => {
     if (!/^https?:\/\//i.test(item.link)) return null;
-    const article: Article = {
-      title: item.title,
-      link: item.link,
-      source: item.source || "",
-      pubDate: new Date().toISOString(),
-      description: "",
-    };
     const state = verifierState[item.link];
 
     return (
-      <span className="mt-1 flex flex-wrap gap-1.5">
-        <button
-          type="button"
-          onClick={() => toggleSaveArticle(article)}
-          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-            isArticleSaved(article) ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-600"
-          }`}
-        >
-          {isArticleSaved(article) ? "★ 보관됨" : "☆ 보관"}
-        </button>
+      <span className={`inline-flex flex-shrink-0 flex-wrap items-center gap-1.5 ${className}`}>
         <button
           type="button"
           disabled={state !== undefined}
           onClick={() => void sendToVerifier(item.link, item.title)}
-          className="rounded-full bg-violet-50 px-2.5 py-1 text-[11px] font-semibold text-violet-700 disabled:opacity-70"
+          className="whitespace-nowrap rounded-full bg-violet-50 px-2.5 py-1 text-[11px] font-semibold text-violet-700 hover:bg-violet-100 disabled:opacity-70"
+          title="이 기사 주소를 AI 검증기 수신함으로 보냅니다."
         >
           {state === "sending" ? "보내는 중..." : state === "sent" ? "✓ AI 검증기로 보냄" : "🔎 AI 검증기로 보내기"}
         </button>
@@ -2304,31 +2332,12 @@ export default function Home() {
             href="https://ai-verifier.vercel.app/"
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-full px-2.5 py-1 text-[11px] font-semibold text-violet-700 underline"
+            className="whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold text-violet-700 underline"
           >
             검증기 열기
           </a>
         ) : null}
       </span>
-    );
-  };
-
-  const renderSaveButton = (article: Article) => {
-    const saved = isArticleSaved(article);
-
-    return (
-      <button
-        type="button"
-        onClick={() => toggleSaveArticle(article)}
-        className={`ml-2 inline-flex flex-shrink-0 items-center rounded-full px-3 py-1 text-xs font-semibold ${
-          saved
-            ? "bg-blue-50 text-blue-700 hover:bg-blue-100"
-            : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-        }`}
-        title={saved ? "보관함에서 제거합니다." : "보관함에 저장합니다."}
-      >
-        {saved ? "보관됨" : "보관"}
-      </button>
     );
   };
 
@@ -2347,7 +2356,7 @@ export default function Home() {
         >
           {article.title}
         </a>
-        {renderSaveButton(article)}
+        {renderVerifierButton(article, "ml-2")}
       </div>
     );
   };
@@ -2745,7 +2754,13 @@ export default function Home() {
                   <button
                     key={view}
                     type="button"
-                    onClick={() => setSelectedDetailView(view)}
+                    onClick={() => {
+                      setSelectedDetailView(view);
+                      if (view === "키워드 모아보기" && !keywordFeed && alertKeywords.length > 0) {
+                        void loadKeywordFeed(alertKeywords);
+                      }
+                      if (view === "유튜브" && !youtubeFeed) void loadYoutubeFeed();
+                    }}
                     className={`rounded-full px-4 py-2 text-sm font-semibold ${
                       selectedDetailView === view
                         ? "bg-blue-600 text-white"
@@ -2906,6 +2921,76 @@ export default function Home() {
                   economicNews,
                   "최근 36시간 안에 해당 경제 기사가 없습니다.",
                   36,
+                )}
+              </div>
+            )}
+
+            {selectedDetailView === "키워드 모아보기" && (
+              <div>
+                <div className="flex items-center justify-between gap-3 mb-5">
+                  <div className="flex items-center gap-3">
+                    <span className="text-3xl">🔖</span>
+                    <div>
+                      <h2 className="text-3xl font-bold text-gray-800">
+                        키워드 모아보기
+                      </h2>
+                      <p className="text-sm text-gray-500 mt-1">
+                        알림 설정의 키워드(최대 5개)로 최근 2일 뉴스
+                        {keywordFeed?.blogEnabled ? "와 네이버 블로그 글" : ""}을 모읍니다.
+                        {keywordFeed && keywordFeed.keywords.length > 0
+                          ? ` 키워드: ${keywordFeed.keywords.join(", ")}`
+                          : ""}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={keywordFeedLoading || alertKeywords.length === 0}
+                    onClick={() => void loadKeywordFeed(alertKeywords)}
+                    className="shrink-0 rounded-full bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-200 disabled:opacity-50"
+                  >
+                    {keywordFeedLoading ? "불러오는 중..." : "새로고침"}
+                  </button>
+                </div>
+                {alertKeywords.length === 0 ? (
+                  <div className="bg-white rounded-xl shadow-md p-8 text-center text-gray-500">
+                    알림 안내판의 키워드 알림에 키워드를 먼저 등록해 주세요.
+                  </div>
+                ) : keywordFeedLoading && !keywordFeed ? (
+                  <div className="bg-white rounded-xl shadow-md p-8 text-center text-gray-500">불러오는 중...</div>
+                ) : (
+                  renderNewsList(keywordFeed?.articles || [], "최근 2일 안에 키워드 기사가 없습니다.", 40)
+                )}
+              </div>
+            )}
+
+            {selectedDetailView === "유튜브" && (
+              <div>
+                <div className="flex items-center justify-between gap-3 mb-5">
+                  <div className="flex items-center gap-3">
+                    <span className="text-3xl">▶️</span>
+                    <div>
+                      <h2 className="text-3xl font-bold text-gray-800">
+                        유튜브 새 영상
+                      </h2>
+                      <p className="text-sm text-gray-500 mt-1">
+                        구독한 채널(부동산이광수)의 최근 30일 영상입니다.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={youtubeLoading}
+                    onClick={() => void loadYoutubeFeed()}
+                    className="shrink-0 rounded-full bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-200 disabled:opacity-50"
+                  >
+                    {youtubeLoading ? "불러오는 중..." : "새로고침"}
+                  </button>
+                </div>
+                {youtubeLoading && !youtubeFeed ? (
+                  <div className="bg-white rounded-xl shadow-md p-8 text-center text-gray-500">불러오는 중...</div>
+                ) : (
+                  renderNewsList(youtubeFeed || [], "최근 30일 안에 올라온 영상이 없습니다.", 20)
                 )}
               </div>
             )}
@@ -3120,6 +3205,13 @@ export default function Home() {
                               {article.description}
                             </p>
                             {renderArticleActions(article)}
+                            <button
+                              type="button"
+                              onClick={() => toggleSaveArticle(article)}
+                              className="mt-2 rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-600 hover:bg-gray-200"
+                            >
+                              보관 해제
+                            </button>
                             <p className="mt-2 text-xs text-gray-400">
                               보관일:{" "}
                               {new Date(article.savedAt).toLocaleString(
@@ -3516,7 +3608,7 @@ export default function Home() {
                                                 ) : (
                                                   titleWithSource(article.title, article.source)
                                                 )}
-                                                {alert.kind === "news" ? renderAlertArticleActions(article) : null}
+                                                {alert.kind === "news" ? renderVerifierButton(article, "ml-1 mt-1") : null}
                                               </li>
                                             ))}
                                           </ol>
@@ -3627,7 +3719,7 @@ export default function Home() {
                                         <a href={art.link} target="_blank" rel="noopener noreferrer" className="line-clamp-1 hover:underline">
                                           {art.title}
                                         </a>
-                                        {renderAlertArticleActions(art)}
+                                        {renderVerifierButton(art, "mt-1")}
                                       </span>
                                     </li>
                                   ))}

@@ -68,6 +68,22 @@ const FEEDS: EconomyFeed[] = [
     source: "아시아경제",
     limit: 12,
   },
+  {
+    url: "https://www.bok.or.kr/portal/bbs/B0000501/news.rss?menuNo=201264",
+    source: "한국은행",
+    limit: 6,
+    topic: "경제통계",
+  },
+  {
+    url: "https://www.hankyung.com/feed/all-news",
+    source: "한국경제",
+    limit: 12,
+  },
+  {
+    url: "https://rss.mt.co.kr/mt_news.xml",
+    source: "머니투데이",
+    limit: 12,
+  },
 ];
 
 const parser = createRssParser();

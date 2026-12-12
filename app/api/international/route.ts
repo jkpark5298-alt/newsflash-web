@@ -39,6 +39,10 @@ const RSS_FEEDS = [
     url: 'https://www.theguardian.com/world/rss',
     source: 'The Guardian'
   },
+  {
+    url: 'https://feeds.washingtonpost.com/rss/world',
+    source: 'Washington Post'
+  },
 
   // 국내 언론 국제면
   {
@@ -56,6 +60,12 @@ const RSS_FEEDS = [
   {
     url: 'https://www.khan.co.kr/rss/rssdata/kh_international.xml',
     source: '경향신문'
+  },
+
+  // 통신사
+  {
+    url: 'https://www.yna.co.kr/rss/international.xml',
+    source: '연합뉴스'
   },
 
   // 방송사
