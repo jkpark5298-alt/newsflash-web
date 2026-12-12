@@ -98,8 +98,14 @@ function rememberPushAlert(alert) {
             right.receivedAt.localeCompare(left.receivedAt),
           );
 
-          for (const item of items.slice(RECEIVED_ALERTS_LIMIT)) {
-            store.delete(item.id);
+          // 정기 뉴스는 최신 1건만, 전체는 최근 30건. (app/lib/received-alerts.ts와 같은 규칙)
+          let hasNews = false;
+          let kept = 0;
+          for (const item of items) {
+            const oldNews = item.kind === "news" && hasNews;
+            if (item.kind === "news") hasNews = true;
+            if (oldNews || kept >= RECEIVED_ALERTS_LIMIT) store.delete(item.id);
+            else kept += 1;
           }
         };
 

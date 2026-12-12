@@ -43,6 +43,42 @@ export function titleWithSource(title: string, source?: string) {
   return `${title} (${name})`;
 }
 
+/** 남길 것과 지울 것을 나눈다. 정기 뉴스는 최신 1건만, 전체는 최근 30건. (public/sw.js와 같은 규칙) */
+function splitKept(sorted: ReceivedAlert[]) {
+  let hasNews = false;
+  const kept: ReceivedAlert[] = [];
+  const extra: ReceivedAlert[] = [];
+
+  for (const item of sorted) {
+    const oldNews = item.kind === "news" && hasNews;
+    if (item.kind === "news") hasNews = true;
+    if (oldNews || kept.length >= RECEIVED_ALERTS_LIMIT) extra.push(item);
+    else kept.push(item);
+  }
+
+  return { kept, extra };
+}
+
+async function prune(db: IDBDatabase) {
+  const { kept, extra } = splitKept(await readAll(db));
+
+  if (extra.length > 0) {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(RECEIVED_ALERTS_STORE, "readwrite");
+      const store = tx.objectStore(RECEIVED_ALERTS_STORE);
+
+      for (const item of extra) {
+        store.delete(item.id);
+      }
+
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  return kept;
+}
+
 function openReceivedAlertsDb() {
   return new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(RECEIVED_ALERTS_DB, 1);
@@ -81,7 +117,7 @@ export async function loadReceivedAlerts() {
   const db = await openReceivedAlertsDb();
 
   try {
-    return (await readAll(db)).slice(0, RECEIVED_ALERTS_LIMIT);
+    return await prune(db);
   } finally {
     db.close();
   }
@@ -98,24 +134,7 @@ export async function saveReceivedAlert(alert: ReceivedAlert) {
       tx.onerror = () => reject(tx.error);
     });
 
-    const sorted = await readAll(db);
-    const extra = sorted.slice(RECEIVED_ALERTS_LIMIT);
-
-    if (extra.length > 0) {
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(RECEIVED_ALERTS_STORE, "readwrite");
-        const store = tx.objectStore(RECEIVED_ALERTS_STORE);
-
-        for (const item of extra) {
-          store.delete(item.id);
-        }
-
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-    }
-
-    return sorted.slice(0, RECEIVED_ALERTS_LIMIT);
+    return await prune(db);
   } finally {
     db.close();
   }

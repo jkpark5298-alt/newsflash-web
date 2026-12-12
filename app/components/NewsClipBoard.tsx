@@ -403,6 +403,8 @@ export default function NewsClipBoard({
           .join(""),
       );
       insertClipHtml(editor, html, null);
+      // 새 글은 붙여넣기와 마찬가지로 바로 저장한다(저장 버튼이 없으므로).
+      if (!editingId) await handleSave();
     } catch {
       setNotice("이미지를 넣지 못했습니다.");
     } finally {
@@ -796,14 +798,17 @@ export default function NewsClipBoard({
             >
               {permanent ? "★ 영구 보관" : "☆ 영구 보관"}
             </button>
-            <button
-              type="button"
-              onClick={() => void handleSave()}
-              disabled={busy}
-              className="rounded-full bg-blue-600 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
-            >
-              {busy ? "저장 중..." : "저장하고 인덱스로 보내기"}
-            </button>
+            {/* 새 글은 붙여 넣으면 자동 저장된다. 저장한 글을 고칠 때만 저장 버튼을 보인다. */}
+            {editingId ? (
+              <button
+                type="button"
+                onClick={() => void handleSave()}
+                disabled={busy}
+                className="rounded-full bg-blue-600 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+              >
+                {busy ? "저장 중..." : "수정 내용 저장"}
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => {

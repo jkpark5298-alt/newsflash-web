@@ -2244,6 +2244,75 @@ export default function Home() {
     });
   };
 
+  /** AI 검증기 수신함으로 보낸 기사 주소의 상태 */
+  const [verifierState, setVerifierState] = useState<Record<string, "sending" | "sent">>({});
+
+  const sendToVerifier = async (link: string, title: string) => {
+    setVerifierState((current) => ({ ...current, [link]: "sending" }));
+    try {
+      const res = await fetch("/api/send-to-verifier", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: link, title }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.error || `보내지 못했습니다 (${res.status})`);
+      setVerifierState((current) => ({ ...current, [link]: "sent" }));
+    } catch (error) {
+      setVerifierState((current) => {
+        const next = { ...current };
+        delete next[link];
+        return next;
+      });
+      window.alert(error instanceof Error ? error.message : "AI 검증기로 보내지 못했습니다.");
+    }
+  };
+
+  /** 정기 뉴스 알림의 기사 1건에 붙는 보관·AI 검증 버튼 */
+  const renderAlertArticleActions = (item: { title: string; link: string; source?: string }) => {
+    if (!/^https?:\/\//i.test(item.link)) return null;
+    const article: Article = {
+      title: item.title,
+      link: item.link,
+      source: item.source || "",
+      pubDate: new Date().toISOString(),
+      description: "",
+    };
+    const state = verifierState[item.link];
+
+    return (
+      <span className="mt-1 flex flex-wrap gap-1.5">
+        <button
+          type="button"
+          onClick={() => toggleSaveArticle(article)}
+          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+            isArticleSaved(article) ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-600"
+          }`}
+        >
+          {isArticleSaved(article) ? "★ 보관됨" : "☆ 보관"}
+        </button>
+        <button
+          type="button"
+          disabled={state !== undefined}
+          onClick={() => void sendToVerifier(item.link, item.title)}
+          className="rounded-full bg-violet-50 px-2.5 py-1 text-[11px] font-semibold text-violet-700 disabled:opacity-70"
+        >
+          {state === "sending" ? "보내는 중..." : state === "sent" ? "✓ AI 검증기로 보냄" : "🔎 AI 검증기로 보내기"}
+        </button>
+        {state === "sent" ? (
+          <a
+            href="https://ai-verifier.vercel.app/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-full px-2.5 py-1 text-[11px] font-semibold text-violet-700 underline"
+          >
+            검증기 열기
+          </a>
+        ) : null}
+      </span>
+    );
+  };
+
   const renderSaveButton = (article: Article) => {
     const saved = isArticleSaved(article);
 
@@ -3447,6 +3516,7 @@ export default function Home() {
                                                 ) : (
                                                   titleWithSource(article.title, article.source)
                                                 )}
+                                                {alert.kind === "news" ? renderAlertArticleActions(article) : null}
                                               </li>
                                             ))}
                                           </ol>
@@ -3551,11 +3621,14 @@ export default function Home() {
                                 <h4 className="font-bold text-gray-800 text-sm mb-2">{recentScheduledNews.timeTitle}</h4>
                                 <ul className="space-y-1.5 text-xs text-gray-700">
                                   {recentScheduledNews.articles.map((art, idx) => (
-                                    <li key={idx} className="line-clamp-1 flex items-start gap-1">
+                                    <li key={idx} className="flex items-start gap-1">
                                       <span className="text-blue-500 font-bold">{idx + 1}.</span>
-                                      <a href={art.link} target="_blank" rel="noopener noreferrer" className="hover:underline">
-                                        {art.title}
-                                      </a>
+                                      <span className="min-w-0">
+                                        <a href={art.link} target="_blank" rel="noopener noreferrer" className="line-clamp-1 hover:underline">
+                                          {art.title}
+                                        </a>
+                                        {renderAlertArticleActions(art)}
+                                      </span>
                                     </li>
                                   ))}
                                 </ul>
