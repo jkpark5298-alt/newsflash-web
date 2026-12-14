@@ -2257,6 +2257,7 @@ export default function Home() {
             {article.category}
           </span>
         ) : null}
+        {renderVerifierButton(article, "ml-auto")}
       </div>
     );
   };
@@ -2323,9 +2324,10 @@ export default function Home() {
           disabled={state !== undefined}
           onClick={() => void sendToVerifier(item.link, item.title)}
           className="whitespace-nowrap rounded-full bg-violet-50 px-2.5 py-1 text-[11px] font-semibold text-violet-700 hover:bg-violet-100 disabled:opacity-70"
-          title="이 기사 주소를 AI 검증기 수신함으로 보냅니다."
+          title="AI 검증기로 보내기"
+          aria-label="AI 검증기로 보내기"
         >
-          {state === "sending" ? "보내는 중..." : state === "sent" ? "✓ AI 검증기로 보냄" : "🔎 AI 검증기로 보내기"}
+          {state === "sending" ? "⏳ AI" : state === "sent" ? "✓ AI" : "🔎 AI"}
         </button>
         {state === "sent" ? (
           <a
@@ -2334,7 +2336,7 @@ export default function Home() {
             rel="noopener noreferrer"
             className="whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold text-violet-700 underline"
           >
-            검증기 열기
+            열기
           </a>
         ) : null}
       </span>
@@ -2356,7 +2358,6 @@ export default function Home() {
         >
           {article.title}
         </a>
-        {renderVerifierButton(article, "ml-2")}
       </div>
     );
   };
